@@ -7,7 +7,7 @@ const { requireRole } = require('../middleware/shopContext');
 // admin/developer: all shops. user: only own shop.
 router.get('/', async (req, res) => {
   try {
-    const filter = ['admin', 'developer'].includes(req.user.role) ? {} : { _id: req.user.shopId };
+    const filter = (['admin', 'developer'].includes(req.user.role) || req.user.allShops) ? {} : { _id: req.user.shopId };
     res.json(await Shop.find(filter).sort({ name: 1 }));
   } catch (e) {
     res.status(500).json({ message: e.message });

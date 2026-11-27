@@ -30,7 +30,7 @@ const applyAuth = (config) => {
 }
 
 const forceLogout = () => {
-  ;["accessToken", "userRole", "username", "shopId", "shopName", "selectedShopId"].forEach((k) =>
+  ;["accessToken", "userRole", "username", "shopId", "shopName", "selectedShopId", "allShops"].forEach((k) =>
     localStorage.removeItem(k),
   )
   if (!window.location.pathname.startsWith("/login")) window.location.href = "/login"

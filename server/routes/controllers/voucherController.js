@@ -1,5 +1,14 @@
 const Voucher = require("../models/Voucher")
 const Account = require("../models/Account")
+const { getContext } = require("../../middleware/shopContext")
+
+
+// A normal (one-shop) user can only write rows of his own shop, whatever the request says.
+const lockRowsToShop = (entries) => {
+  const ctx = getContext()
+  if (ctx && ctx.shopId && !ctx.isAll) entries.forEach((e) => { e.shopId = ctx.shopId })
+  return entries
+}
 
 // Generate voucher number
 const generateVoucherNumber = (type) => {
@@ -107,6 +116,11 @@ const createVoucher = async (req, res) => {
       ...entry,
       accountCode: entry.account.split(" - ")[0], // Extract code from "CODE - NAME" format
     }))
+    lockRowsToShop(processedEntries)
+
+    // Header shop: the selected shop; on "All Shops" (admin) it is the shop of the first row.
+    const ctx = getContext()
+    const headerShopId = (ctx && ctx.shopId) || processedEntries.find((e) => e.shopId)?.shopId
 
     const voucher = new Voucher({
       voucherNo,
@@ -117,6 +131,7 @@ const createVoucher = async (req, res) => {
       entries: processedEntries,
       totalDebit,
       totalCredit,
+      ...(headerShopId ? { shopId: headerShopId } : {}),
     })
 
     const savedVoucher = await voucher.save()
@@ -162,6 +177,7 @@ const updateVoucher = async (req, res) => {
       ...entry,
       accountCode: entry.account.split(" - ")[0],
     }))
+    lockRowsToShop(processedEntries)
 
     voucher.voucherDate = voucherDate
     voucher.narration = narration

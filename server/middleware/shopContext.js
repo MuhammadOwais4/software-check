@@ -14,7 +14,8 @@ const PUBLIC = [
   { method: "GET", path: "/health" },
 ]
 
-const isAll = (role) => role === "admin" || role === "developer"
+// admin / developer, and a normal user that was given "All Shops" access
+const isAll = (u) => !!u && (u.role === "admin" || u.role === "developer" || u.allShops === true)
 
 function authAndShop(req, res, next) {
   const url = req.path
@@ -41,7 +42,7 @@ function authAndShop(req, res, next) {
   }
 
   let shopId = null
-  if (isAll(payload.role)) {
+  if (isAll(payload)) {
     // admin/developer choose a shop with the x-shop-id header; "all" or empty = every shop
     const h = req.headers["x-shop-id"]
     if (h && h !== "all" && mongoose.isValidObjectId(h)) shopId = h
@@ -54,7 +55,17 @@ function authAndShop(req, res, next) {
   // otherwise the record would belong to no shop. Say it clearly instead of a generic error.
   const WRITE = ["POST", "PUT", "PATCH", "DELETE"]
   const EXEMPT = ["/auth", "/shops", "/notes"] // not shop data
-  if (isAll(payload.role) && !shopId && WRITE.includes(req.method) && !EXEMPT.some((p) => url.startsWith(p))) {
+  // Exception: a Journal Voucher can be saved from "All Shops" when EVERY row carries its own shop
+  // (the voucher screen has a Shop column per row). The voucher then belongs to the shop of its first row.
+  const body = req.body || {}
+  const jvWithRowShops =
+    (req.method === "POST" || req.method === "PUT") &&
+    url.startsWith("/vouchers") &&
+    Array.isArray(body.entries) &&
+    body.entries.length > 0 &&
+    body.entries.every((e) => e && mongoose.isValidObjectId(e.shopId))
+
+  if (isAll(payload) && !shopId && WRITE.includes(req.method) && !jvWithRowShops && !EXEMPT.some((p) => url.startsWith(p))) {
     return res.status(400).json({
       success: false,
       message: "Please select a shop from the dropdown at the top first. \"All Shops\" is view-only. (If no shop exists yet, create one in Users & Shops.)",
@@ -63,7 +74,7 @@ function authAndShop(req, res, next) {
 
   req.user = payload
   req.shopId = shopId
-  als.run({ shopId, role: payload.role, userId: payload.userId }, next)
+  als.run({ shopId, role: payload.role, userId: payload.userId, isAll: isAll(payload) }, next)
 }
 
 const requireRole = (...roles) => (req, res, next) => {

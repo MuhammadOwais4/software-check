@@ -10,7 +10,7 @@ const isAdmin = (req) => req.user && ['admin', 'developer'].includes(req.user.ro
 
 exports.signup = async (req, res) => {
   try {
-    const { username, email, password, role, shopId } = req.body;
+    const { username, email, password, role, shopId, allShops } = req.body;
 
     // Only an admin/developer can create users. (Exception: very first user of a fresh database.)
     const totalUsers = await User.countDocuments();
@@ -42,7 +42,8 @@ exports.signup = async (req, res) => {
     }
 
     let finalShop = null;
-    if (finalRole === 'user') {
+    const finalAllShops = finalRole === 'user' && allShops === true;
+    if (finalRole === 'user' && !finalAllShops) {
       if (!shopId || !mongoose.isValidObjectId(shopId) || !(await Shop.findById(shopId))) {
         return res.status(400).json({ message: 'Permission denied' });
       }
@@ -53,7 +54,7 @@ exports.signup = async (req, res) => {
     if (await User.findOne({ username })) return res.status(400).json({ message: 'Username already exists' });
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await User.create({ username, email, password: hashedPassword, role: finalRole, shopId: finalShop });
+    const user = await User.create({ username, email, password: hashedPassword, role: finalRole, shopId: finalShop, allShops: finalAllShops });
 
     res.status(201).json({
       message: 'User created successfully',
@@ -83,12 +84,12 @@ exports.login = async (req, res) => {
 
     let shop = null;
     if (user.shopId) shop = await Shop.findById(user.shopId);
-    if (user.role === 'user' && (!shop || shop.isActive === false)) {
+    if (user.role === 'user' && !user.allShops && (!shop || shop.isActive === false)) {
       return res.status(403).json({ message: 'Is user ki shop active nahi hai' });
     }
 
     const token = jwt.sign(
-      { userId: user._id, role: user.role, shopId: user.shopId ? String(user.shopId) : null },
+      { userId: user._id, role: user.role, shopId: user.shopId ? String(user.shopId) : null, allShops: !!user.allShops },
       process.env.SECURE_KEY,
       { expiresIn: '12h' }
     );
@@ -99,7 +100,8 @@ exports.login = async (req, res) => {
       userId: user._id,
       username: user.username,
       shopId: user.shopId || null,
-      shopName: shop ? shop.name : null
+      shopName: shop ? shop.name : null,
+      allShops: !!user.allShops
     });
   } catch (error) {
     console.error('Error logging in:', error);
@@ -160,7 +162,7 @@ exports.resetPassword = async (req, res) => {
 // admin: change a user's shop / active status
 exports.updateUser = async (req, res) => {
   try {
-    const { shopId, isActive, username, email } = req.body;
+    const { shopId, isActive, username, email, allShops } = req.body;
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ message: 'User not found' });
     if (user.role === 'developer' && !isDeveloper(req)) return res.status(403).json({ message: 'Edit only developer allowed' });
@@ -181,11 +183,14 @@ exports.updateUser = async (req, res) => {
       }
     }
 
+    if (allShops !== undefined && user.role === 'user') {
+      user.allShops = !!allShops;
+    }
     if (shopId !== undefined) {
       if (shopId && !(mongoose.isValidObjectId(shopId) && (await Shop.findById(shopId)))) {
         return res.status(400).json({ message: 'Invalid shop' });
       }
-      if (user.role === 'user' && !shopId) return res.status(400).json({ message: 'Permission denied' });
+      if (user.role === 'user' && !shopId && !user.allShops) return res.status(400).json({ message: 'Permission denied' });
       user.shopId = shopId || null;
     }
     if (isActive !== undefined) {

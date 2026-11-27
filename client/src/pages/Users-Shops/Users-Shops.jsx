@@ -44,7 +44,13 @@ export default function UsersShops() {
   const addUser = async (e) => {
     e.preventDefault();
     try {
-      const body = { ...userForm, shopId: userForm.role === "user" ? userForm.shopId : undefined };
+      const isAllUser = userForm.role === "user-all";
+      const body = {
+        ...userForm,
+        role: isAllUser ? "user" : userForm.role,
+        allShops: isAllUser ? true : undefined,
+        shopId: userForm.role === "user" ? userForm.shopId : undefined,
+      };
       await axios.post(`${API_BASE_URL}/auth/signup`, body);
       setUserForm({ username: "", email: "", password: "", role: "user", shopId: "" });
       flash(true, "User created");
@@ -78,7 +84,11 @@ export default function UsersShops() {
   };
 
   const changeShop = async (u, shopId) => {
-    try { await axios.put(`${API_BASE_URL}/auth/users/${u._id}`, { shopId }); flash(true, "Shop changed"); load(); }
+    try {
+      // "ALL" = user can work in every shop (switch / All Shops); otherwise locked to that one shop
+      const body = shopId === "ALL" ? { allShops: true } : { allShops: false, shopId };
+      await axios.put(`${API_BASE_URL}/auth/users/${u._id}`, body); flash(true, "Shop changed"); load();
+    }
     catch (e) { err(e); }
   };
 
@@ -173,6 +183,7 @@ export default function UsersShops() {
             <input className={input} placeholder="Password (min 6)" type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} required />
             <select className={input} value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}>
               <option value="user">User (one shop)</option>
+              <option value="user-all">User (all shops)</option>
               {isDev && <option value="admin">Admin (all shops)</option>}
             </select>
             {userForm.role === "user" && (
@@ -202,8 +213,9 @@ export default function UsersShops() {
                 <td className="pr-3">{u.role === "user" ? "user" : ""}</td>
                 <td className="pr-3">
                   {u.role === "user" ? (
-                    <select className="border border-gray-300 rounded px-2 py-1" value={u.shopId?._id || ""} onChange={(e) => changeShop(u, e.target.value)}>
-                      {!u.shopId && <option value="">—</option>}
+                    <select className="border border-gray-300 rounded px-2 py-1" value={u.allShops ? "ALL" : u.shopId?._id || ""} onChange={(e) => changeShop(u, e.target.value)}>
+                      {!u.shopId && !u.allShops && <option value="">—</option>}
+                      <option value="ALL">All shops</option>
                       {shops.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
                     </select>
                   ) : <span className="text-gray-500">All shops</span>}

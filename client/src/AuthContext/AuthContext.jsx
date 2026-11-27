@@ -3,7 +3,7 @@ import { API_BASE_URL } from "../config";
 
 const AuthContext = createContext(null);
 
-const KEYS = ["accessToken", "userRole", "username", "shopId", "shopName", "selectedShopId"];
+const KEYS = ["accessToken", "userRole", "username", "shopId", "shopName", "selectedShopId", "allShops"];
 
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null);
@@ -18,6 +18,7 @@ export function AuthProvider({ children }) {
         token, role, username,
         shopId:   localStorage.getItem("shopId")   || null,
         shopName: localStorage.getItem("shopName") || null,
+        allShops: localStorage.getItem("allShops") === "1",
       });
     }
     setLoading(false);
@@ -58,8 +59,9 @@ export function AuthProvider({ children }) {
     localStorage.setItem("username",    username);
     if (data.shopId)   localStorage.setItem("shopId",   data.shopId);
     if (data.shopName) localStorage.setItem("shopName", data.shopName);
+    if (data.allShops) localStorage.setItem("allShops", "1");
     // admin/developer: pehli shop khud select ho jaye, taake har shop ke accounts alag nazar aayein
-    if (data.role === "admin" || data.role === "developer") {
+    if (data.role === "admin" || data.role === "developer" || data.allShops) {
       try {
         const r = await fetch(`${API_BASE_URL}/shops`, { headers: { Authorization: `Bearer ${data.token}` } });
         const list = await r.json();
@@ -70,7 +72,7 @@ export function AuthProvider({ children }) {
     // 'user' is always locked to own shop; admin/developer start on "All Shops"
     setUser({
       token: data.token, role: data.role, username,
-      shopId: data.shopId || null, shopName: data.shopName || null,
+      shopId: data.shopId || null, shopName: data.shopName || null, allShops: !!data.allShops,
     });
     return data.role;
   };

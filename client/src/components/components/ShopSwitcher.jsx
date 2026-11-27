@@ -9,7 +9,7 @@ export default function ShopSwitcher() {
   const { user } = useAuth();
   const [shops, setShops] = useState([]);
   const [selected, setSelected] = useState(localStorage.getItem("selectedShopId") || "all");
-  const canSwitch = user && (user.role === "admin" || user.role === "developer");
+  const canSwitch = user && (user.role === "admin" || user.role === "developer" || user.allShops);
 
   useEffect(() => {
     if (!canSwitch) return;

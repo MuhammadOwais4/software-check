@@ -31,7 +31,8 @@ export default function useCurrentShop() {
     }
   }, [user])
 
-  const isAdmin = user && (user.role === "admin" || user.role === "developer")
+  // admin / developer, or a user that was given "All Shops" access
+  const isAdmin = user && (user.role === "admin" || user.role === "developer" || user.allShops)
   const shopId = isAdmin ? localStorage.getItem("selectedShopId") || null : user?.shopId || null
   const shop = shopId ? shops.find((s) => s._id === shopId) : null
 
