@@ -65,7 +65,12 @@ function authAndShop(req, res, next) {
     body.entries.length > 0 &&
     body.entries.every((e) => e && mongoose.isValidObjectId(e.shopId))
 
-  if (isAll(payload) && !shopId && WRITE.includes(req.method) && !jvWithRowShops && !EXEMPT.some((p) => url.startsWith(p))) {
+  // All Shops: changing or deleting an EXISTING record (id in the URL) is allowed; the record keeps its own shopId.
+  // Creating a new record still needs a shop selected.
+  const existingRecordWrite =
+    ["PUT", "PATCH", "DELETE"].includes(req.method) && /\/[a-fA-F0-9]{24}/.test(url)
+
+  if (isAll(payload) && !shopId && WRITE.includes(req.method) && !jvWithRowShops && !existingRecordWrite && !EXEMPT.some((p) => url.startsWith(p))) {
     return res.status(400).json({
       success: false,
       message: "Please select a shop from the dropdown at the top first. \"All Shops\" is view-only. (If no shop exists yet, create one in Users & Shops.)",
